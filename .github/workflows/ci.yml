@@ -51,3 +51,7 @@ jobs:
           EOF
           g++ -std=c++20 -shared -fPIC -fvisibility=hidden -Wall -Wextra -O2 -Inative/include /tmp/probe.cpp -o /tmp/probe.so
           readelf -S /tmp/probe.so | grep -q '\.stkmeta'
+      - name: The list options plugin_support.h reads
+        run: |
+          g++ -std=c++20 -Wall -Wextra -Werror -g -fsanitize=address,undefined -Inative/include tests/native/plugin_support_test.cpp -o /tmp/plugin_support_test
+          /tmp/plugin_support_test

@@ -45,7 +45,8 @@ A small subset of JSON Schema. Anything outside it is refused at upload, with th
 | number | `{ "type": "number" }` | `config_number` |
 | on/off | `{ "type": "boolean" }` | `config_bool` |
 | one of a list | `{ "enum": ["fast", "safe"] }` | `config_string` |
-| list | `{ "type": "array", "items": { "type": "string" } }` | parse `config_json_utf8` |
+| list | `{ "type": "array", "items": { "type": "string" } }` | `ListCount`, `ListString` in `plugin_support.h` |
+| list of groups | `{ "type": "array", "items": { "type": "object", "properties": { … } } }` | `ListCount`, `ListString` |
 | group | `{ "type": "object", "properties": { … } }` (one level) | parse `config_json_utf8` |
 
 On any option: `title` (the label), **`description`** (shown under the field — say what it does, what a
@@ -54,6 +55,27 @@ first becomes the empty input's placeholder). On text: `minLength`, `maxLength`,
 and `"x-stoker-widget": "multiline" | "path" | "hex"`. On numbers: `minimum`, `maximum`. On lists:
 `minItems`, `maxItems`. `required` lists the options that must be given; `additionalProperties` may
 only be `false`. At most 64 options; the saved options must fit in 4 KiB.
+
+A **list of groups** is a table: the form shows one row per entry with a button to add another, and each row
+is checked and given its defaults like a group. A row's options are text, numbers, on/off and one-of-a-list —
+no list or group inside a row — with `required` beside `properties` in `items`. The list itself takes no
+`default`, and stands at the top level, not inside a group. It needs a Stoker server that knows it: an older
+one refuses the upload.
+
+```cpp
+// "redirects": { "type": "array", "items": { "type": "object", "properties": { "match": …, "replace": … } } }
+uint32_t count = 0;
+if (stoker::plugin::ListCount("redirects", count) == stoker::plugin::OptionRead::Invalid) return STOKER_HOOK_INVALID_ARGUMENT;
+for (uint32_t i = 0; i < count; ++i)
+{
+    char match[MAX_PATH];
+    if (stoker::plugin::ListString("redirects", i, "match", match, sizeof match) != stoker::plugin::OptionRead::Present) …
+}
+```
+
+`ListString` reads text; pass `nullptr` as the field for a plain list of text. For numbers and on/off inside a
+list, parse `config_json_utf8`. When you do, decode `\uXXXX`: the server writes `+`, `&` and everything outside
+ASCII that way.
 
 The server checks every saved configuration against this and fills in defaults, so the plugin
 receives defaults it did not have to know about. There is no secret field: options are written in
